@@ -1,4 +1,4 @@
-"""REPL и одинаковый прогон сценариев через llama.cpp или OpenRouter."""
+"""REPL и одинаковый прогон через llama.cpp, Codex CLI или OpenRouter."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from codex_backend import CodexCLI
 from ton_tools import TonTools
 
 TOOL_PREFIX = "TOOL "
@@ -358,7 +359,7 @@ def repl(agent):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=("local", "openrouter"), default="local")
+    parser.add_argument("--provider", choices=("local", "codex", "openrouter"), default="local")
     parser.add_argument("--base-url", default=os.getenv("TON_LLM_BASE_URL"))
     parser.add_argument("--model", required=True)
     parser.add_argument("--prompt", choices=("baseline", "improved"), default="improved")
@@ -388,7 +389,10 @@ def main():
     if args.request_delay is not None and (not full_openrouter or not 1 <= args.request_delay <= 60):
         parser.error("--request-delay: от 1 до 60 секунд, только для полного прогона OpenRouter.")
     delay = (args.request_delay or 4) if full_openrouter else 0
-    api = ChatAPI(url, args.model, key, request_delay=delay)
+    api = (
+        CodexCLI(args.model) if args.provider == "codex"
+        else ChatAPI(url, args.model, key, request_delay=delay)
+    )
     try:
         if args.smoke:
             smoke_openrouter(api, args.smoke)
