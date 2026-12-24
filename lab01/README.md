@@ -36,6 +36,14 @@ python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-
 python -X utf8 lab01/agent.py --provider openrouter --model 'provider/model-id'
 ```
 
+Для живого прогона всех семи сценариев можно запустить `lab01/smoke_openrouter.ps1`. Он использует существующую переменную окружения. Флаг `-PromptForKey` включает скрытый ввод, если переменная отсутствует. По умолчанию используется бесплатная модель `liquid/lfm-3-1.7b:free`. Результат записывается в отдельный файл в `lab01/logs/`.
+
+```powershell
+.\lab01\smoke_openrouter.ps1 -PromptForKey
+```
+
+Если Python установлен вне `PATH`, передайте путь к `python.exe` через `-Python`.
+
 ## Сравнение промптов
 
 `baseline` перечисляет функции и формат команды. `improved` добавляет примеры, правила выбора функции и инструкции для неполного интервала. Модель пишет строку `TOOL` с JSON в обычном тексте. Python разбирает команду, проверяет имя и набор параметров, выполняет функцию и возвращает наблюдение модели для ответа.
@@ -63,13 +71,41 @@ python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-
 
 [Сеанс обычного REPL](logs/qwen-repl.log) показывает историю, её сброс и выход. OpenRouter настроен в клиенте. Для живого сравнения нужен ключ в `OPENROUTER_API_KEY`, в текущем сеансе ключа не было.
 
-### Замер Maple Preview на CPU
+### Сравнение скорости на CPU и RTX
 
-[Лог llama-bench](logs/maple-cpu-bench.log) фиксирует 217,43 токена/с на обработке 128 токенов входа и 48,75 токена/с при генерации 64 токенов. Запуск с шестью потоками, `-dev none -ngl 0`, по два повтора, конфигурация Maple Preview TQ1_0-head-F16. Сравнение с gpt-oss-20b или Qwen3.5-27B на GPU пока не проведено.
+Везде использовались llama.cpp b13368, 6 потоков, 128 токенов входа, 64 токена генерации и по два повтора. Замеры на RTX сделаны через Vulkan0 (NVIDIA GeForce RTX 5070 Ti Laptop GPU).
+
+| Модель и конфигурация | Обработка входа, токенов/с | Генерация, токенов/с |
+| --- | ---: | ---: |
+| [Maple Preview TQ1_0, CPU](logs/maple-cpu-bench.log) | 217,43 ± 2,32 | 48,75 ± 0,72 |
+| [Maple Preview TQ1_0, RTX](logs/maple-gpu-bench.log) | 1 834,15 ± 3,92 | 238,89 ± 2,57 |
+| [GPT-OSS 20B Q4_K_M, RTX, 16 из 25 слоёв](logs/gpt-oss-20b-gpu-layers-bench.log) | 239,68 ± 6,85 | 55,68 ± 0,57 |
+| [GPT-OSS 20B Q4_K_M, RTX, 18 из 25 слоёв](logs/gpt-oss-20b-gpu-layers-bench.log) | 285,32 ± 28,28 | 65,07 ± 0,36 |
+| [GPT-OSS 20B Q4_K_M, автоматическое размещение](logs/gpt-oss-20b-gpu-bench.log) | 126,73 ± 5,53 | 28,24 ± 0,58 |
+
+Maple на RTX генерировала в 4,9 раза быстрее, чем на CPU. У GPT-OSS при 18 слоях журнал загрузки подтвердил 7 745,90 МиБ весов на Vulkan0 и 3 327,93 МиБ в CPU-буфере. Разница с Maple относится к этим конфигурациям, включая квантование и размещение слоёв. Два повтора дают ориентир по скорости.
 
 ```powershell
-.\.runtime\llama.cpp\llama-bench.exe -m ".\.runtime\models\maple-preview-TQ1_0-head-F16.gguf" -dev none -ngl 0 -t 6 -p 128 -n 64 -r 2 -o md
+$bench = ".\.runtime\llama.cpp\llama-bench.exe"
+& $bench -m ".\.runtime\models\maple-preview-TQ1_0-head-F16.gguf" -dev none -ngl 0 -t 6 -p 128 -n 64 -r 2 -o md
+& $bench -m ".\.runtime\models\maple-preview-TQ1_0-head-F16.gguf" -dev Vulkan0 -ngl 99 -t 6 -p 128 -n 64 -r 2 -o md
+& $bench -m ".\.runtime\models\gpt-oss-20b-Q4_K_M.gguf" -dev Vulkan0 -ngl 16,18 -t 6 -p 128 -n 64 -r 2 -o md -v
+& $bench -m ".\.runtime\models\gpt-oss-20b-Q4_K_M.gguf" -dev Vulkan0 -ngl 99 -fitt 1024 -fitc 512 -t 6 -p 128 -n 64 -r 2 -o md
 ```
+
+[Maple Preview GGUF](https://huggingface.co/deepgrove/maple-preview-GGUF) · [GPT-OSS 20B GGUF, ревизия прогона](https://huggingface.co/unsloth/gpt-oss-20b-GGUF/tree/d449b42d93e1c2c7bda5312f5c25c8fb91dfa9b4)
+
+## Автоматические тесты
+
+Из корня проекта выполните:
+
+```powershell
+Push-Location lab01
+python -B -X utf8 -m unittest discover -s tests -v
+Pop-Location
+```
+
+Проверки покрывают границы полуинтервала и ошибки дат, список разрешённых вызовов, цикл «модель → функция → модель», SSE, историю и сброс чата, запись журнала оценки, URL OpenRouter и безопасную передачу заголовка авторизации. Для проверок API используется имитация HTTP-ответов. Все 19 тестов прошли. Этот набор можно выполнять без моделей, сети и ключа.
 
 ## Файлы
 

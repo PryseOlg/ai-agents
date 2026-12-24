@@ -1,0 +1,8 @@
+| model                          |       size |     params | backend    | ngl | threads | dev          |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | --: | ------: | ------------ | --------------: | -------------------: |
+| gpt-oss 20B Q4_K - Medium      |  10.81 GiB |    20.91 B | Vulkan     |  16 |       6 | Vulkan0      |           pp128 |        239.68 ± 6.85 |
+| gpt-oss 20B Q4_K - Medium      |  10.81 GiB |    20.91 B | Vulkan     |  16 |       6 | Vulkan0      |            tg64 |         55.68 ± 0.57 |
+| gpt-oss 20B Q4_K - Medium      |  10.81 GiB |    20.91 B | Vulkan     |  18 |       6 | Vulkan0      |           pp128 |       285.32 ± 28.28 |
+| gpt-oss 20B Q4_K - Medium      |  10.81 GiB |    20.91 B | Vulkan     |  18 |       6 | Vulkan0      |            tg64 |         65.07 ± 0.36 |
+
+build: 7b923e60a (13368)

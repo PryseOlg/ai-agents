@@ -50,8 +50,7 @@ class ChatAPI:
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model
         self.headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
-        if api_key:
-            self.headers["Authorization"] = f"Bearer {api_key}"
+        self.api_key = api_key
 
     def stream(self, messages):
         payload = {
@@ -64,6 +63,8 @@ class ChatAPI:
         request = Request(
             self.url, json.dumps(payload, ensure_ascii=False).encode("utf-8"), self.headers
         )
+        if self.api_key:
+            request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
         try:
             with urlopen(request, timeout=90) as response:
                 for raw in response:
