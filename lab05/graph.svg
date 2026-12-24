@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="632" viewBox="0 0 960 632" role="img" aria-labelledby="title desc">
+  <title id="title">Граф TON-ассистента в LangGraph</title>
+  <desc id="desc">От выбора ветки до обновления памяти. Справочная ветка делится на ответ с найденными источниками и сообщение о пустой выдаче.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#536579"/>
+    </marker>
+  </defs>
+  <style>
+    text { text-anchor: middle; fill: #182941; font-family: 'Segoe UI', Arial, sans-serif; }
+    .name { font-size: 15px; font-weight: 700; }
+    .description { font-size: 13px; }
+    .label { font-size: 13px; font-weight: 600; }
+    .flow, .condition { fill: none; stroke: #536579; stroke-width: 1.7; marker-end: url(#arrow); }
+    .condition { stroke-dasharray: 5 4; }
+    .common rect { fill: #e0ebfc; stroke: #456ba0; }
+    .rag rect { fill: #d7f4ec; stroke: #247665; }
+    .other rect { fill: #fff1dc; stroke: #9d6830; }
+  </style>
+  <rect width="960" height="632" rx="22" fill="#f8fafc"/>
+  <path data-from="__start__" data-to="prepare" d="M480 62 V94" class="flow"/>
+  <path data-from="prepare" data-to="window" d="M410 150 V170 H132 V208" class="condition"/>
+  <text class="label" x="170" y="194">Окно</text>
+  <path data-from="prepare" data-to="tool" d="M452 150 V182 H350 V208" class="condition"/>
+  <text class="label" x="397" y="200">Команда</text>
+  <path data-from="prepare" data-to="retrieve" d="M508 150 V182 H576 V208" class="condition"/>
+  <text class="label" x="545" y="174">Справка</text>
+  <path data-from="prepare" data-to="dialogue" d="M550 150 V170 H813 V208" class="condition"/>
+  <text class="label" x="790" y="194">Диалог</text>
+  <path data-from="retrieve" data-to="rag_answer" d="M539 264 V298 H472 V337" class="condition"/>
+  <text class="label" x="475" y="288">Есть фрагменты</text>
+  <path data-from="retrieve" data-to="no_sources" d="M613 264 V298 H689 V337" class="condition"/>
+  <text class="label" x="685" y="288">Пустая выдача</text>
+  <path data-from="window" data-to="remember" d="M132 264 V456 H390 V471" class="flow"/>
+  <path data-from="tool" data-to="remember" d="M350 264 V429 H432 V471" class="flow"/>
+  <path data-from="rag_answer" data-to="remember" d="M472 393 V471" class="flow"/>
+  <path data-from="no_sources" data-to="remember" d="M689 393 V429 H525 V471" class="flow"/>
+  <path data-from="dialogue" data-to="remember" d="M813 264 V456 H570 V471" class="flow"/>
+  <path data-from="remember" data-to="__end__" d="M480 527 V560" class="flow"/>
+  <g data-node="__start__" class="common">
+    <rect x="417" y="6" width="126" height="56" rx="13"/>
+    <text class="name" x="480" y="32">START</text>
+    <text class="description" x="480" y="51">Новая реплика</text>
+  </g>
+  <g data-node="prepare" class="common">
+    <rect x="370" y="94" width="220" height="56" rx="13"/>
+    <text class="name" x="480" y="120">prepare</text>
+    <text class="description" x="480" y="139">Выбрать ветку</text>
+  </g>
+  <g data-node="window" class="other">
+    <rect x="39" y="208" width="186" height="56" rx="13"/>
+    <text class="name" x="132" y="234">window</text>
+    <text class="description" x="132" y="253">Сохранить окно</text>
+  </g>
+  <g data-node="tool" class="other">
+    <rect x="257" y="208" width="186" height="56" rx="13"/>
+    <text class="name" x="350" y="234">tool</text>
+    <text class="description" x="350" y="253">Вызвать команду TON</text>
+  </g>
+  <g data-node="retrieve" class="rag">
+    <rect x="480" y="208" width="192" height="56" rx="13"/>
+    <text class="name" x="576" y="234">retrieve</text>
+    <text class="description" x="576" y="253">Найти фрагменты</text>
+  </g>
+  <g data-node="dialogue" class="other">
+    <rect x="713" y="208" width="200" height="56" rx="13"/>
+    <text class="name" x="813" y="234">dialogue</text>
+    <text class="description" x="813" y="253">Ответить по диалогу</text>
+  </g>
+  <g data-node="rag_answer" class="rag">
+    <rect x="376" y="337" width="192" height="56" rx="13"/>
+    <text class="name" x="472" y="363">rag_answer</text>
+    <text class="description" x="472" y="382">Ответить со ссылками</text>
+  </g>
+  <g data-node="no_sources" class="rag">
+    <rect x="593" y="337" width="192" height="56" rx="13"/>
+    <text class="name" x="689" y="363">no_sources</text>
+    <text class="description" x="689" y="382">Сообщить об отсутствии</text>
+  </g>
+  <g data-node="remember" class="common">
+    <rect x="368" y="471" width="224" height="56" rx="13"/>
+    <text class="name" x="480" y="497">remember</text>
+    <text class="description" x="480" y="516">Обновить память хода</text>
+  </g>
+  <g data-node="__end__" class="common">
+    <rect x="417" y="560" width="126" height="56" rx="13"/>
+    <text class="name" x="480" y="586">END</text>
+    <text class="description" x="480" y="605">Ответ готов</text>
+  </g>
+</svg>
