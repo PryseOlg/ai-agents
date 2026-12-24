@@ -1,0 +1,4 @@
+langflow==1.14.1
+fastmcp==3.4.17
+langchain-openai==1.8.11
+filelock==4.7.0
