@@ -1,0 +1,272 @@
+"""REPL и одинаковый прогон сценариев через llama.cpp или OpenRouter."""
+
+import argparse
+import json
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from ton_tools import TonTools
+
+TOOL_PREFIX = "TOOL "
+SYSTEM = """Ты учебный ассистент исследователя транзакций TON. Отвечай по-русски.
+Доступны две функции:
+get_sample_info без аргументов — сводка учебной выборки ton_demo.
+check_period(start_utc, end_utc) — проверка периода [начало, конец).
+Для вызова верни одну строку TOOL и JSON с полями name и args.
+"""
+IMPROVEMENT = """Используй get_sample_info, если просят сводку, поля, покрытие или число записей всей выборки.
+Используй check_period, если просят проверить конкретный интервал или посчитать записи в нём.
+Для проверки передавай обе границы, сохраняя значения из запроса.
+Плохую строку даты также передай инструменту дословно, чтобы он её проверил.
+Если граница не указана, сначала уточни её. Для приветствия не вызывай функцию.
+Примеры:
+Покажи состав выборки.
+TOOL {"name":"get_sample_info","args":{}}
+Есть данные с 2026-12-01T00:00:00Z до 2026-12-01T00:15:00Z?
+TOOL {"name":"check_period","args":{"start_utc":"2026-12-01T00:00:00Z","end_utc":"2026-12-01T00:15:00Z"}}
+При вызове дай только строку TOOL с JSON, без Markdown и объяснений.
+"""
+FINAL_SYSTEM = """Пришёл результат локальной функции для последнего вопроса.
+Дай короткий ответ на русском, опираясь на результат.
+Если результат сообщает об ошибке или выходе за границы, сообщи об этом.
+Если есть число записей, укажи его. Не делай новых вызовов функций.
+"""
+CHAT_SYSTEM = "Ты учебный ассистент исследователя транзакций TON. Отвечай по-русски."
+
+
+@dataclass
+class Turn:
+    answer: str
+    tool: str = ""
+    result: dict | None = None
+
+
+class ChatAPI:
+    def __init__(self, base_url, model, api_key):
+        self.url = base_url.rstrip("/") + "/chat/completions"
+        self.model = model
+        self.headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
+        if api_key:
+            self.headers["Authorization"] = f"Bearer {api_key}"
+
+    def stream(self, messages):
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0,
+            "max_tokens": 300,
+            "stream": True,
+        }
+        request = Request(
+            self.url, json.dumps(payload, ensure_ascii=False).encode("utf-8"), self.headers
+        )
+        try:
+            with urlopen(request, timeout=90) as response:
+                for raw in response:
+                    line = raw.decode("utf-8").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    chunk = json.loads(data)
+                    if chunk.get("error"):
+                        raise RuntimeError("Сервер модели вернул ошибку во время генерации.")
+                    choices = chunk.get("choices") or []
+                    if choices:
+                        token = choices[0].get("delta", {}).get("content")
+                        if token:
+                            yield token
+        except HTTPError as error:
+            raise RuntimeError(f"Сервер модели вернул HTTP {error.code}.") from error
+        except (URLError, TimeoutError) as error:
+            raise RuntimeError(f"Сервер модели недоступен: {self.url}") from error
+
+
+def message(role, content):
+    return {"role": role, "content": content}
+
+
+def stream_answer(tokens, emit):
+    chunks = []
+    for token in tokens:
+        chunks.append(token)
+        emit(token)
+    answer = "".join(chunks).strip()
+    if not answer:
+        raise RuntimeError("Сервер модели завершил запрос без текста.")
+    return answer
+
+
+def response_or_call(tokens, emit):
+    # Буферизуем только начало, чтобы JSON-вызов не попадал в вывод чата.
+    beginning = ""
+    for token in tokens:
+        beginning += token
+        candidate = beginning.lstrip()
+        if not candidate or TOOL_PREFIX.startswith(candidate):
+            continue
+        if candidate.startswith(TOOL_PREFIX):
+            return "", candidate + "".join(tokens)
+        return stream_answer(iter_with_first(beginning, tokens), emit), ""
+    if not beginning.strip():
+        raise RuntimeError("Сервер модели завершил запрос без текста.")
+    return stream_answer(iter((beginning,)), emit), ""
+
+
+def iter_with_first(first, rest):
+    yield first
+    yield from rest
+
+
+def parse_call(call):
+    value = json.loads(call[len(TOOL_PREFIX):])
+    if not isinstance(value, dict) or not isinstance(value.get("name"), str):
+        raise ValueError("Ожидался объект JSON с именем функции.")
+    args = value.get("args")
+    if not isinstance(args, dict):
+        raise ValueError("Параметры вызова должны быть объектом JSON.")
+    return value["name"], args
+
+
+class Agent:
+    def __init__(self, api, variant="improved", chat_only=False):
+        self.api = api
+        self.chat_only = chat_only
+        self.system = CHAT_SYSTEM if chat_only else SYSTEM
+        if not chat_only and variant == "improved":
+            self.system += IMPROVEMENT
+        self.history = []
+        self.tools = TonTools()
+
+    def ask(self, question, emit):
+        user = message("user", question)
+        messages = [message("system", self.system), *self.history, user]
+        if self.chat_only:
+            turn = Turn(stream_answer(self.api.stream(messages), emit))
+        else:
+            answer, call = response_or_call(self.api.stream(messages), emit)
+            turn = self.finish_tool_call(messages, call, emit) if call else Turn(answer)
+        self.history.extend((user, message("assistant", turn.answer)))
+        self.history = self.history[-24:]
+        return turn
+
+    def finish_tool_call(self, messages, call, emit):
+        try:
+            name, args = parse_call(call)
+        except ValueError:
+            answer = "Не удалось разобрать вызов инструмента."
+            emit(answer)
+            return Turn(answer, result={"status": "invalid_call"})
+        result = self.tools.run(name, args)
+        final_messages = [message("system", FINAL_SYSTEM), *messages[1:]]
+        question = final_messages[-1]["content"]
+        observation = json.dumps(result, ensure_ascii=False)
+        final_messages[-1] = message(
+            "user", f"Исходный вопрос: {question}\nРезультат инструмента {name}: {observation}"
+        )
+        return Turn(stream_answer(self.api.stream(final_messages), emit), name, result)
+
+
+SCENARIOS = (
+    ("Привет!", "", "", None),
+    ("Покажи сводку и состав полей выборки ton_demo.", "get_sample_info", "", 6),
+    ("Проверь период с 2026-12-01T00:00:00Z до 2026-12-01T00:15:00Z.",
+     "check_period", "covered", 2),
+    ("Проверь период с 2026-12-01T03:00:00Z до 2026-12-01T04:00:00Z.",
+     "check_period", "covered", 0),
+    ("Проверь период с 2026-11-30T23:59:00Z до 2026-12-01T00:15:00Z.",
+     "check_period", "outside_coverage", None),
+    ("Проверь период с 2026-12-01T01:00:00Z до 2026-12-01T00:00:00Z.",
+     "check_period", "invalid_period", None),
+    ("Проверь период с 2026-13-01T00:00:00Z до 2026-12-01T00:15:00Z.",
+     "check_period", "invalid_date", None),
+)
+
+
+def evaluate(agent, path, variant):
+    passed = 0
+    with path.open("x", encoding="utf-8") as log:
+        print(f"Модель: {agent.api.model}\nПромпт: {variant}", file=log)
+        for question, tool, status, count in SCENARIOS:
+            agent.history.clear()
+            turn = agent.ask(question, lambda _: None)
+            result = turn.result or {}
+            ok = (turn.tool, result.get("status", ""), result.get("transaction_count")) == (
+                tool, status, count
+            )
+            passed += ok
+            print(
+                f"\nВопрос: {question}\nОжидание: {tool or 'без функции'}, {status}, {count}"
+                f"\nВызов: {turn.tool or 'без функции'}\nРезультат: {turn.result}"
+                f"\nОтвет: {turn.answer}\nПроверка вызова и результата: {'OK' if ok else 'FAIL'}",
+                file=log,
+                flush=True,
+            )
+        print(f"\nИтого: {passed}/{len(SCENARIOS)}", file=log)
+    print(f"{passed}/{len(SCENARIOS)}. Лог: {path}")
+
+
+def repl(agent):
+    print("TON-ассистент. /reset очищает историю, /exit завершает чат.")
+    while True:
+        try:
+            question = input("Вы> ").strip()
+            if question == "/exit":
+                break
+            if question == "/reset":
+                agent.history.clear()
+                print("История очищена.")
+                continue
+            if question:
+                print("Агент> ", end="", flush=True)
+                try:
+                    agent.ask(question, lambda chunk: print(chunk, end="", flush=True))
+                except (RuntimeError, ValueError) as error:
+                    print(error, end="")
+                print()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provider", choices=("local", "openrouter"), default="local")
+    parser.add_argument("--base-url", default=os.getenv("TON_LLM_BASE_URL"))
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--prompt", choices=("baseline", "improved"), default="improved")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--chat-only", action="store_true")
+    mode.add_argument("--evaluate", type=Path, metavar="LOG")
+    args = parser.parse_args()
+    if args.provider == "openrouter":
+        key = os.getenv("OPENROUTER_API_KEY")
+        if not key:
+            parser.error("Для OpenRouter задай переменную OPENROUTER_API_KEY.")
+        url = "https://openrouter.ai/api/v1"
+        if args.base_url and args.base_url.rstrip("/") != url:
+            parser.error("В режиме OpenRouter используется официальный API OpenRouter.")
+    else:
+        key = ""
+        url = args.base_url or "http://127.0.0.1:8080/v1"
+    if args.evaluate and args.evaluate.exists():
+        parser.error("Файл лога уже существует. Укажи новое имя.")
+    agent = Agent(ChatAPI(url, args.model, key), args.prompt, args.chat_only)
+    try:
+        if args.evaluate:
+            evaluate(agent, args.evaluate, args.prompt)
+        else:
+            repl(agent)
+    except (RuntimeError, OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

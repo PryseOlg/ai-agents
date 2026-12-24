@@ -1,0 +1,6 @@
+| model                          |       size |     params | backend    | ngl | threads | dev          |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | --: | ------: | ------------ | --------------: | -------------------: |
+| maple 20B TQ1_0 - 1.69 bpw ternary |   5.05 GiB |    20.21 B | Vulkan     |   0 |       6 | none         |           pp128 |        217.43 ± 2.32 |
+| maple 20B TQ1_0 - 1.69 bpw ternary |   5.05 GiB |    20.21 B | Vulkan     |   0 |       6 | none         |            tg64 |         48.75 ± 0.72 |
+
+build: 7b923e60a (13368)
