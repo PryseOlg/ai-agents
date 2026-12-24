@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="632" viewBox="0 0 960 632" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="663" viewBox="0 0 960 663" role="img" aria-labelledby="title desc">
   <title id="title">Граф TON-ассистента в LangGraph</title>
   <desc id="desc">От выбора ветки до обновления памяти. Справочная ветка делится на ответ с найденными источниками и сообщение о пустой выдаче.</desc>
   <defs>
@@ -17,7 +17,7 @@
     .rag rect { fill: #d7f4ec; stroke: #247665; }
     .other rect { fill: #fff1dc; stroke: #9d6830; }
   </style>
-  <rect width="960" height="632" rx="22" fill="#f8fafc"/>
+  <rect width="960" height="663" rx="22" fill="#f8fafc"/>
   <path data-from="__start__" data-to="prepare" d="M480 62 V94" class="flow"/>
   <path data-from="prepare" data-to="window" d="M410 150 V170 H132 V208" class="condition"/>
   <text class="label" x="170" y="194">Окно</text>
@@ -40,7 +40,7 @@
   <g data-node="__start__" class="common">
     <rect x="417" y="6" width="126" height="56" rx="13"/>
     <text class="name" x="480" y="32">START</text>
-    <text class="description" x="480" y="51">Новая реплика</text>
+    <text class="description" x="480" y="51">Реплика · thread_id</text>
   </g>
   <g data-node="prepare" class="common">
     <rect x="370" y="94" width="220" height="56" rx="13"/>
@@ -80,11 +80,12 @@
   <g data-node="remember" class="common">
     <rect x="368" y="471" width="224" height="56" rx="13"/>
     <text class="name" x="480" y="497">remember</text>
-    <text class="description" x="480" y="516">Обновить память хода</text>
+    <text class="description" x="480" y="516">Тема · буфер · резюме</text>
   </g>
   <g data-node="__end__" class="common">
     <rect x="417" y="560" width="126" height="56" rx="13"/>
     <text class="name" x="480" y="586">END</text>
     <text class="description" x="480" y="605">Ответ готов</text>
   </g>
+  <text class="description" x="480" y="643">Следующая реплика начинает новый ход. Для того же thread_id граф загружает сохранённое состояние.</text>
 </svg>
