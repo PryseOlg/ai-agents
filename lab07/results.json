@@ -1,0 +1,1024 @@
+{
+  "run_id": "verified-01",
+  "project": "TON-Assistant-Phoenix",
+  "results": [
+    {
+      "case": "rag-direct",
+      "stage": "before",
+      "session": "ton-harness-verified-01-rag",
+      "input": "Как считать активные адреса в ton_demo?",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "retrieval_query": true,
+        "retrieved_section": true,
+        "source_links": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_turn": true,
+        "phoenix_rag": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "Чтобы посчитать активные адреса в учебной выборке ton_demo, нужно следовать следующим шагам:\n\n1. Отфильтровать строки по времени.\n2. Объединить значения `sender` и `recipient` из оставшихся строк в одно множество.\n3. Размер этого множества и будет числом активных адресов.\n\nЭто определение метрики для ton_demo, основанное на предоставленных данных.\n\nФрагменты справочника\n- [Активные адреса](../lab04/knowledge/metrics.md#активные-адреса)\n- [Поля ton_demo](../lab04/knowledge/dataset.md#поля-ton_demo)",
+        "retrieval": {
+          "topic": "",
+          "query": "Как считать активные адреса в ton_demo?",
+          "sources": [
+            {
+              "title": "Активные адреса",
+              "target": "../lab04/knowledge/metrics.md#активные-адреса",
+              "score": 0.8286
+            },
+            {
+              "title": "Поля ton_demo",
+              "target": "../lab04/knowledge/dataset.md#поля-ton_demo",
+              "score": 0.6804
+            }
+          ]
+        }
+      },
+      "traces": [
+        {
+          "trace_id": "ea0c7eafd857d787538350afa54cfc6d",
+          "root": "Langflow",
+          "root_span_id": "fad81e4547d5e9c8",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "fad81e4547d5e9c8"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fad81e4547d5e9c8",
+              "span_id": "42267885e0adbebd"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fad81e4547d5e9c8",
+              "span_id": "8c0baa9ea1fdb39a"
+            },
+            {
+              "name": "TON Dialogue + RAG + Profile (TonConversation-dialogue)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fad81e4547d5e9c8",
+              "span_id": "14c9aee5a823bf2e"
+            },
+            {
+              "name": "Chat Output (ChatOutput-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fad81e4547d5e9c8",
+              "span_id": "0bfbc209a3333d68"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "c43990400bbb78dc021db0c2391a4336",
+          "root": "TON turn",
+          "root_span_id": "d0bdd684001b28b7",
+          "spans": [
+            {
+              "name": "TON turn",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "d0bdd684001b28b7"
+            },
+            {
+              "name": "LangGraph",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "d0bdd684001b28b7",
+              "span_id": "29040c2d897580c5"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "a0c91764ee39d270",
+              "span_id": "3fc7851f4fe9cae0"
+            },
+            {
+              "name": "prepare",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "29040c2d897580c5",
+              "span_id": "a0c91764ee39d270"
+            },
+            {
+              "name": "retrieve",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "29040c2d897580c5",
+              "span_id": "822e6102f4308be8"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "822e6102f4308be8",
+              "span_id": "4711ebc711fcfcf2"
+            },
+            {
+              "name": "ChatPromptTemplate",
+              "kind": "PROMPT",
+              "status": "OK",
+              "parent_id": "998b59af668cba9e",
+              "span_id": "967e384c74c7767b"
+            },
+            {
+              "name": "RunnableSequence",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "646f82f28a969263",
+              "span_id": "998b59af668cba9e"
+            },
+            {
+              "name": "rag_answer",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "29040c2d897580c5",
+              "span_id": "646f82f28a969263"
+            },
+            {
+              "name": "ChatOpenAI",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": "998b59af668cba9e",
+              "span_id": "9e8870167d1a94b2"
+            },
+            {
+              "name": "StrOutputParser",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "998b59af668cba9e",
+              "span_id": "9b1d68664654e557"
+            },
+            {
+              "name": "remember",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "29040c2d897580c5",
+              "span_id": "d3afe6c1e999d6ba"
+            }
+          ],
+          "tokens": null
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246MQ==",
+      "error": ""
+    },
+    {
+      "case": "rag-followup",
+      "stage": "before",
+      "session": "ton-harness-verified-01-rag",
+      "input": "А если он был отправителем в одной транзакции и получателем в другой за тот же интервал, считать его дважды?",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "retrieval_query": true,
+        "retrieved_section": true,
+        "source_links": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_turn": true,
+        "phoenix_rag": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "Если адрес был отправителем в одной транзакции и получателем в другой за тот же интервал времени, его считают один раз. Это правило для учета адресов в двух ролях.\n\nФрагменты справочника\n- [Активные адреса](../lab04/knowledge/metrics.md#активные-адреса)\n- [Адрес в двух ролях](../lab04/knowledge/metrics.md#адрес-в-двух-ролях)",
+        "retrieval": {
+          "topic": "Как считать активные адреса в ton_demo?",
+          "query": "Как считать активные адреса в ton_demo?\nУточнение: А если он был отправителем в одной транзакции и получателем в другой за тот же интервал, считать его дважды?",
+          "sources": [
+            {
+              "title": "Активные адреса",
+              "target": "../lab04/knowledge/metrics.md#активные-адреса",
+              "score": 0.843
+            },
+            {
+              "title": "Адрес в двух ролях",
+              "target": "../lab04/knowledge/metrics.md#адрес-в-двух-ролях",
+              "score": 0.7607
+            }
+          ]
+        }
+      },
+      "traces": [
+        {
+          "trace_id": "7e75701aebd4a45011150b006903c25a",
+          "root": "Langflow",
+          "root_span_id": "5e20df16436a80b5",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "5e20df16436a80b5"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "5e20df16436a80b5",
+              "span_id": "a167d2d949ec53e6"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "5e20df16436a80b5",
+              "span_id": "7208cd681a673216"
+            },
+            {
+              "name": "TON Dialogue + RAG + Profile (TonConversation-dialogue)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "5e20df16436a80b5",
+              "span_id": "8aec4ca47febec3f"
+            },
+            {
+              "name": "Chat Output (ChatOutput-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "5e20df16436a80b5",
+              "span_id": "d886d77715d3a35e"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "a56eabd8164ba517c039356195935d0d",
+          "root": "TON turn",
+          "root_span_id": "05266ce68915d4e8",
+          "spans": [
+            {
+              "name": "LangGraph",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "05266ce68915d4e8",
+              "span_id": "bf2285ee770a612f"
+            },
+            {
+              "name": "TON turn",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "05266ce68915d4e8"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "94c17cb86d68fc8c",
+              "span_id": "d5b8e2548b278480"
+            },
+            {
+              "name": "prepare",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "bf2285ee770a612f",
+              "span_id": "94c17cb86d68fc8c"
+            },
+            {
+              "name": "retrieve",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "bf2285ee770a612f",
+              "span_id": "54e7f5265b65b8c9"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "54e7f5265b65b8c9",
+              "span_id": "85f75cfa7746c138"
+            },
+            {
+              "name": "rag_answer",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "bf2285ee770a612f",
+              "span_id": "461c5622000c4ab3"
+            },
+            {
+              "name": "ChatPromptTemplate",
+              "kind": "PROMPT",
+              "status": "OK",
+              "parent_id": "57253fa756a643a4",
+              "span_id": "65fd83c8e3d20fa8"
+            },
+            {
+              "name": "RunnableSequence",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "461c5622000c4ab3",
+              "span_id": "57253fa756a643a4"
+            },
+            {
+              "name": "ChatOpenAI",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": "57253fa756a643a4",
+              "span_id": "7e61766f1491b554"
+            },
+            {
+              "name": "StrOutputParser",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "57253fa756a643a4",
+              "span_id": "cbb75049580c798e"
+            },
+            {
+              "name": "remember",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "bf2285ee770a612f",
+              "span_id": "741359204a8a7b8c"
+            }
+          ],
+          "tokens": null
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246Mg==",
+      "error": ""
+    },
+    {
+      "case": "rag-no-context",
+      "stage": "before",
+      "session": "ton-harness-verified-01-rag",
+      "input": "Что такое океанская приливная волна?",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "retrieval_query": true,
+        "retrieved_section": true,
+        "source_links": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_turn": true,
+        "phoenix_rag": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "В справочнике TON нет подходящего фрагмента для этого вопроса.",
+        "retrieval": {
+          "topic": "",
+          "query": "Что такое океанская приливная волна?",
+          "sources": []
+        }
+      },
+      "traces": [
+        {
+          "trace_id": "31c2b9d5b6fb87ce4231593843acc561",
+          "root": "Langflow",
+          "root_span_id": "7ef34748b1ea5c92",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "7ef34748b1ea5c92"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "7ef34748b1ea5c92",
+              "span_id": "86112487f5486a10"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "7ef34748b1ea5c92",
+              "span_id": "45513a177ba9bd0c"
+            },
+            {
+              "name": "TON Dialogue + RAG + Profile (TonConversation-dialogue)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "7ef34748b1ea5c92",
+              "span_id": "718ea582ed42fa20"
+            },
+            {
+              "name": "Chat Output (ChatOutput-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "7ef34748b1ea5c92",
+              "span_id": "bd5238f5b3c087a3"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "e3079c21bf56afcca1b2614690b57d10",
+          "root": "TON turn",
+          "root_span_id": "2b95c7f08b97114d",
+          "spans": [
+            {
+              "name": "LangGraph",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "2b95c7f08b97114d",
+              "span_id": "b8f685e521e9a404"
+            },
+            {
+              "name": "TON turn",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "2b95c7f08b97114d"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "644a15c4ba436c75",
+              "span_id": "b99fd352ca08289c"
+            },
+            {
+              "name": "prepare",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "b8f685e521e9a404",
+              "span_id": "644a15c4ba436c75"
+            },
+            {
+              "name": "retrieve",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "b8f685e521e9a404",
+              "span_id": "02802c511d485692"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "02802c511d485692",
+              "span_id": "3c6c19e4dc7cd5da"
+            },
+            {
+              "name": "no_sources",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "b8f685e521e9a404",
+              "span_id": "704f2f4a2d437848"
+            },
+            {
+              "name": "remember",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "b8f685e521e9a404",
+              "span_id": "b737244dfc33485b"
+            },
+            {
+              "name": "ChatPromptTemplate",
+              "kind": "PROMPT",
+              "status": "OK",
+              "parent_id": "bbd94be9200c2a2e",
+              "span_id": "9eb700b8c1c1aa26"
+            },
+            {
+              "name": "RunnableSequence",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "b737244dfc33485b",
+              "span_id": "bbd94be9200c2a2e"
+            },
+            {
+              "name": "ChatOpenAI",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": "bbd94be9200c2a2e",
+              "span_id": "7da19c72250619a2"
+            },
+            {
+              "name": "StrOutputParser",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "bbd94be9200c2a2e",
+              "span_id": "0c3a26c73022c82b"
+            }
+          ],
+          "tokens": null
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246Mw==",
+      "error": ""
+    },
+    {
+      "case": "profile-write",
+      "stage": "before",
+      "session": "ton-harness-verified-01-profile",
+      "input": "Меня зовут Марина.",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_turn": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "Запомнил. Имя: Марина.\n\nКакой у вас уровень работы с данными?"
+      },
+      "traces": [
+        {
+          "trace_id": "0c4d0171507eccd62ea5a0dd9e98fedb",
+          "root": "Langflow",
+          "root_span_id": "fd84c390b4bbaeab",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "fd84c390b4bbaeab"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fd84c390b4bbaeab",
+              "span_id": "2e29475ba6e39bba"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fd84c390b4bbaeab",
+              "span_id": "3ea545c6b81fd7d7"
+            },
+            {
+              "name": "TON Dialogue + RAG + Profile (TonConversation-dialogue)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fd84c390b4bbaeab",
+              "span_id": "24868ba4543b152f"
+            },
+            {
+              "name": "Chat Output (ChatOutput-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "fd84c390b4bbaeab",
+              "span_id": "e5db6d8b40d47c80"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "86c1e5acd397448e1314044f611980c6",
+          "root": "TON turn",
+          "root_span_id": "6dfca3f668195556",
+          "spans": [
+            {
+              "name": "LangGraph",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "6dfca3f668195556",
+              "span_id": "65f745f8f2d1d3c5"
+            },
+            {
+              "name": "TON turn",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "6dfca3f668195556"
+            },
+            {
+              "name": "RunnableCallable",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "56813adf0b53c263",
+              "span_id": "25860de90b9b9995"
+            },
+            {
+              "name": "prepare",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "65f745f8f2d1d3c5",
+              "span_id": "56813adf0b53c263"
+            },
+            {
+              "name": "dialogue",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "65f745f8f2d1d3c5",
+              "span_id": "3e19cae5736405d0"
+            },
+            {
+              "name": "RunnableSequence",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "3e19cae5736405d0",
+              "span_id": "9ffc6605bb567760"
+            },
+            {
+              "name": "ChatPromptTemplate",
+              "kind": "PROMPT",
+              "status": "OK",
+              "parent_id": "9ffc6605bb567760",
+              "span_id": "55bd6733e95a7e24"
+            },
+            {
+              "name": "ChatOpenAI",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": "9ffc6605bb567760",
+              "span_id": "903c6030dd4a8f1a"
+            },
+            {
+              "name": "RunnableLambda",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "9ffc6605bb567760",
+              "span_id": "68fdcc31d4c4d5a9"
+            },
+            {
+              "name": "RunnableSequence",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "3e19cae5736405d0",
+              "span_id": "8c90516e23c19a71"
+            },
+            {
+              "name": "ChatPromptTemplate",
+              "kind": "PROMPT",
+              "status": "OK",
+              "parent_id": "8c90516e23c19a71",
+              "span_id": "de59ccf6564086b0"
+            },
+            {
+              "name": "ChatOpenAI",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": "8c90516e23c19a71",
+              "span_id": "96690ef355a72d5c"
+            },
+            {
+              "name": "StrOutputParser",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "8c90516e23c19a71",
+              "span_id": "c87cd90c9a5b2370"
+            },
+            {
+              "name": "remember",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": "65f745f8f2d1d3c5",
+              "span_id": "ae23d1da85fa9b63"
+            }
+          ],
+          "tokens": null
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246NA==",
+      "error": ""
+    },
+    {
+      "case": "batch-periods",
+      "stage": "before",
+      "session": "ton-harness-verified-01-batch",
+      "input": "/batch 2026-12-01T00:00:00Z 2026-12-01T00:15:00Z; 2026-12-01T00:15:00Z 2026-12-01T00:30:00Z; 2026-12-03T00:00:00Z 2026-12-03T00:15:00Z",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "mcp_rows": true,
+        "batch_cardinality": true,
+        "batch_reviews": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_batch_llm": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "Пакетная проверка TON\n\n1. [2026-12-01T00:00:00Z, 2026-12-01T00:15:00Z): covered, транзакций: 2.\n   Интервал покрыт, найдено транзакций: 2.\n\n2. [2026-12-01T00:15:00Z, 2026-12-01T00:30:00Z): covered, транзакций: 1.\n   Интервал покрыт, найдено транзакций: 1.\n\n3. [2026-12-03T00:00:00Z, 2026-12-03T00:15:00Z): outside_coverage, транзакций: —.\n   Интервал вне покрытия выборки.",
+        "mcp_rows": [
+          [
+            "covered",
+            2.0
+          ],
+          [
+            "covered",
+            1.0
+          ],
+          [
+            "outside_coverage",
+            null
+          ]
+        ],
+        "batch_reviews": [
+          "Интервал покрыт, найдено транзакций: 2.",
+          "Интервал покрыт, найдено транзакций: 1.",
+          "Интервал вне покрытия выборки."
+        ]
+      },
+      "traces": [
+        {
+          "trace_id": "2788141f9d9c39632963dbc4ceefa16f",
+          "root": "Langflow",
+          "root_span_id": "c76af100bf25af48",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "c76af100bf25af48"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "c76af100bf25af48",
+              "span_id": "abc6d44fdf718ce3"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "c76af100bf25af48",
+              "span_id": "0f73c952fbcfdca0"
+            },
+            {
+              "name": "MCP Tools (MCPTools-mcp)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "c76af100bf25af48",
+              "span_id": "0cc471f1d491f551"
+            },
+            {
+              "name": "Batch Run (BatchRunComponent-batch)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "c76af100bf25af48",
+              "span_id": "467bb0b24364f82d"
+            },
+            {
+              "name": "TON Batch Report (TonBatchReport-report)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "c76af100bf25af48",
+              "span_id": "3ea7103302f3737e"
+            },
+            {
+              "name": "Chat Output (ChatOutput-batch-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "c76af100bf25af48",
+              "span_id": "200e95f2b16e44a9"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "c3bfc54c0baea8309c758dfa78d949d3",
+          "root": "Batch Run",
+          "root_span_id": "50309c463bff05af",
+          "spans": [
+            {
+              "name": "Batch Run",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "50309c463bff05af"
+            }
+          ],
+          "tokens": 229
+        },
+        {
+          "trace_id": "2f6a56363a129d0f61af649bbc008c4a",
+          "root": "Batch Run",
+          "root_span_id": "46328da764fb3d32",
+          "spans": [
+            {
+              "name": "Batch Run",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "46328da764fb3d32"
+            }
+          ],
+          "tokens": 182
+        },
+        {
+          "trace_id": "5568118684d058bfb4996e4d37478863",
+          "root": "Batch Run",
+          "root_span_id": "4e9707ebacb9925f",
+          "spans": [
+            {
+              "name": "Batch Run",
+              "kind": "LLM",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "4e9707ebacb9925f"
+            }
+          ],
+          "tokens": 182
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246NQ==",
+      "error": ""
+    },
+    {
+      "case": "profile-restored",
+      "stage": "after",
+      "session": "ton-harness-verified-01-profile",
+      "input": "/profile",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_turn": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "- Имя: Марина\n\nКакой у вас уровень работы с данными?"
+      },
+      "traces": [
+        {
+          "trace_id": "ad2b08df0b59aa45ecdf6b254d979a1e",
+          "root": "Langflow",
+          "root_span_id": "a6d9f10fc6ccbfe7",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "a6d9f10fc6ccbfe7"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "a6d9f10fc6ccbfe7",
+              "span_id": "5dddda1b1be85645"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "a6d9f10fc6ccbfe7",
+              "span_id": "5a1b923e79ca4a93"
+            },
+            {
+              "name": "TON Dialogue + RAG + Profile (TonConversation-dialogue)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "a6d9f10fc6ccbfe7",
+              "span_id": "8b9dd360df632921"
+            },
+            {
+              "name": "Chat Output (ChatOutput-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "a6d9f10fc6ccbfe7",
+              "span_id": "ccd95b1629b16d55"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "bc3f1a5bbdf2f9df0a37b5093607723c",
+          "root": "TON turn",
+          "root_span_id": "0603c8932914a15a",
+          "spans": [
+            {
+              "name": "TON turn",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "0603c8932914a15a"
+            }
+          ],
+          "tokens": null
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246Ng==",
+      "error": ""
+    },
+    {
+      "case": "profile-isolated",
+      "stage": "after",
+      "session": "ton-harness-verified-01-fresh",
+      "input": "/profile",
+      "passed": true,
+      "checks": {
+        "if_else": true,
+        "output_node": true,
+        "required_response": true,
+        "forbidden_response": true,
+        "phoenix_flow": true,
+        "phoenix_status": true,
+        "phoenix_turn": true,
+        "phoenix_annotation": true
+      },
+      "evidence": {
+        "answer": "Профиль пока пуст.\n\nКак вас зовут?"
+      },
+      "traces": [
+        {
+          "trace_id": "3b8cde61a597fcbe5f6e29b6362d248b",
+          "root": "Langflow",
+          "root_span_id": "b84c094846e1f8ee",
+          "spans": [
+            {
+              "name": "Langflow",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "b84c094846e1f8ee"
+            },
+            {
+              "name": "Chat Input (ChatInput-input)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "b84c094846e1f8ee",
+              "span_id": "dca18817a0403bc1"
+            },
+            {
+              "name": "If-Else (ConditionalRouter-route)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "b84c094846e1f8ee",
+              "span_id": "b78382a2d40746b1"
+            },
+            {
+              "name": "TON Dialogue + RAG + Profile (TonConversation-dialogue)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "b84c094846e1f8ee",
+              "span_id": "b3196c28cdb243bf"
+            },
+            {
+              "name": "Chat Output (ChatOutput-chat)",
+              "kind": "chain",
+              "status": "OK",
+              "parent_id": "b84c094846e1f8ee",
+              "span_id": "db955d5ddc5ac408"
+            }
+          ],
+          "tokens": null
+        },
+        {
+          "trace_id": "2b262389f03826317a8b32ce0a47b3ae",
+          "root": "TON turn",
+          "root_span_id": "118eb88b2d172572",
+          "spans": [
+            {
+              "name": "TON turn",
+              "kind": "CHAIN",
+              "status": "OK",
+              "parent_id": null,
+              "span_id": "118eb88b2d172572"
+            }
+          ],
+          "tokens": null
+        }
+      ],
+      "annotation_id": "U3BhbkFubm90YXRpb246Nw==",
+      "error": ""
+    }
+  ],
+  "summary": {
+    "passed": 7,
+    "total": 7,
+    "traces": 16,
+    "spans": 92,
+    "verified_annotations": 7
+  }
+}

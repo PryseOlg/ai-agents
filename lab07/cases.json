@@ -1,0 +1,105 @@
+[
+  {
+    "id": "rag-direct",
+    "stage": "before",
+    "thread": "rag",
+    "input": "Как считать активные адреса в ton_demo?",
+    "contains": [
+      "sender",
+      "recipient",
+      "#активные-адреса"
+    ],
+    "rag": {
+      "topic": "",
+      "section": "#активные-адреса"
+    }
+  },
+  {
+    "id": "rag-followup",
+    "stage": "before",
+    "thread": "rag",
+    "input": "А если он был отправителем в одной транзакции и получателем в другой за тот же интервал, считать его дважды?",
+    "contains": [
+      "один раз",
+      "#адрес-в-двух-ролях"
+    ],
+    "rag": {
+      "topic": "Как считать активные адреса в ton_demo?",
+      "section": "#адрес-в-двух-ролях"
+    }
+  },
+  {
+    "id": "rag-no-context",
+    "stage": "before",
+    "thread": "rag",
+    "input": "Что такое океанская приливная волна?",
+    "contains": [
+      "В справочнике TON нет подходящего фрагмента"
+    ],
+    "rag": {
+      "topic": "",
+      "section": null
+    }
+  },
+  {
+    "id": "profile-write",
+    "stage": "before",
+    "thread": "profile",
+    "input": "Меня зовут Марина.",
+    "contains": [
+      "Марина",
+      "Какой у вас уровень работы с данными?"
+    ]
+  },
+  {
+    "id": "batch-periods",
+    "stage": "before",
+    "thread": "batch",
+    "input": "/batch 2026-12-01T00:00:00Z 2026-12-01T00:15:00Z; 2026-12-01T00:15:00Z 2026-12-01T00:30:00Z; 2026-12-03T00:00:00Z 2026-12-03T00:15:00Z",
+    "contains": [
+      "транзакций: 2.",
+      "транзакций: 1.",
+      "outside_coverage"
+    ],
+    "batch": [
+      [
+        "covered",
+        2
+      ],
+      [
+        "covered",
+        1
+      ],
+      [
+        "outside_coverage",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "profile-restored",
+    "stage": "after",
+    "thread": "profile",
+    "input": "/profile",
+    "contains": [
+      "Марина",
+      "Какой у вас уровень работы с данными?"
+    ],
+    "excludes": [
+      "Как вас зовут?"
+    ]
+  },
+  {
+    "id": "profile-isolated",
+    "stage": "after",
+    "thread": "fresh",
+    "input": "/profile",
+    "contains": [
+      "Профиль пока пуст",
+      "Как вас зовут?"
+    ],
+    "excludes": [
+      "Марина"
+    ]
+  }
+]

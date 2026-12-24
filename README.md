@@ -12,5 +12,6 @@
 | [04. RAG по справочнику TON](lab04/README.md) | Векторный поиск, уточнения по контексту и ссылки на фрагменты |
 | [05. Граф диалога](lab05/README.md) | LangGraph, условные переходы и уточнение с RAG |
 | [06. TON в Langflow](lab06/README.md) | RAG, анкета, If-Else, Batch Run и FastMCP |
+| [07. Phoenix и Harness](lab07/README.md) | Трассировка Langflow, регрессионные сценарии и оценки Phoenix |
 
 Каждая лабораторная хранится в собственной папке
