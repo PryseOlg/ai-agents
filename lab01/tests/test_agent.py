@@ -141,6 +141,45 @@ class AgentTests(unittest.TestCase):
 
 
 class OpenRouterTests(unittest.TestCase):
+    def test_full_run_waits_between_tool_call_and_observation(self):
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token", request_delay=4)
+        agent = Agent(api)
+        with patch("agent.monotonic", return_value=100), patch("agent.sleep") as pause, patch(
+            "agent.urlopen",
+            side_effect=[sse('TOOL {"name":"get_sample_info","args":{}}'), sse("Шесть записей.")],
+        ) as http:
+            turn = agent.ask("Покажи выборку.", lambda _: None)
+        self.assertEqual(turn.result["transaction_count"], 6)
+        self.assertEqual(http.call_count, 2)
+        pause.assert_called_once_with(4)
+
+    def test_full_run_retries_http_429_only_once_after_server_delay(self):
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token", request_delay=4)
+        first = HTTPError(url, 429, "limited", {"Retry-After": "12"}, None)
+        second = HTTPError(url, 429, "limited", {"Retry-After": "25"}, None)
+        with patch("agent.monotonic", side_effect=[100, 112, 112]), patch("agent.sleep") as pause, patch(
+            "agent.urlopen", side_effect=[first, second]
+        ) as http:
+            with self.assertRaisesRegex(RuntimeError, "подождать 25 с"):
+                list(api.stream([]))
+        pause.assert_called_once_with(12)
+        self.assertEqual(http.call_count, 2)
+
+    def test_full_run_does_not_retry_without_a_short_retry_after(self):
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        for headers in ({}, {"Retry-After": "3600"}):
+            with self.subTest(headers=headers):
+                api = ChatAPI(
+                    "https://openrouter.ai/api/v1", "test/free", "unit-test-token", request_delay=4
+                )
+                error = HTTPError(url, 429, "limited", headers, None)
+                with patch("agent.sleep") as pause, patch("agent.urlopen", side_effect=error) as http:
+                    with self.assertRaisesRegex(RuntimeError, "HTTP 429"):
+                        list(api.stream([]))
+                pause.assert_not_called()
+                http.assert_called_once()
+
     @patch("agent.urlopen")
     def test_smoke_sends_exactly_one_request(self, http):
         payload = {"choices": [{"message": {"content": "Привет!"}, "finish_reason": "stop"}]}

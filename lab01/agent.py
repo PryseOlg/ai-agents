@@ -5,8 +5,10 @@ import json
 import os
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -51,11 +53,40 @@ class EmptyModelResponse(RuntimeError):
 
 
 class ChatAPI:
-    def __init__(self, base_url, model, api_key):
+    def __init__(self, base_url, model, api_key, *, request_delay=0):
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model
         self.headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
         self.api_key = api_key
+        self.request_delay = request_delay
+        self.last_request_started = None
+
+    def _pace_request(self):
+        if self.last_request_started is not None:
+            remaining = self.last_request_started + self.request_delay - monotonic()
+            if remaining > 0:
+                sleep(remaining)
+        self.last_request_started = monotonic()
+
+    def _open(self, request):
+        if not self.request_delay:
+            return urlopen(request, timeout=90)
+        self._pace_request()
+        try:
+            return urlopen(request, timeout=90)
+        except HTTPError as error:
+            if error.code != 429:
+                raise
+            header = error.headers.get("Retry-After") if error.headers else None
+            wait = parse_retry_after(header)
+            if isinstance(wait, datetime):
+                wait = max(0, (wait - datetime.now(timezone.utc)).total_seconds())
+            if wait is None or wait > 60:
+                raise
+            error.close()
+            sleep(wait)
+            self._pace_request()
+            return urlopen(request, timeout=90)
 
     def stream(self, messages):
         if self.url != "https://openrouter.ai/api/v1/chat/completions":
@@ -83,7 +114,7 @@ class ChatAPI:
         has_text = False
         finish_reason = None
         try:
-            with urlopen(request, timeout=90) as response:
+            with self._open(request) as response:
                 chunks = sse_chunks(response) if streaming else (json.load(response),)
                 for chunk in chunks:
                     if chunk.get("error"):
@@ -116,17 +147,25 @@ class ChatAPI:
             )
 
 
+def parse_retry_after(value):
+    if not value:
+        return None
+    if value.isascii() and value.isdecimal() and len(value) <= 10:
+        return int(value)
+    try:
+        date = parsedate_to_datetime(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return date if date.tzinfo else None
+
+
 def rate_limit_message(retry_after):
     prefix = "HTTP 429: достигнут лимит OpenRouter или поставщика модели."
-    if retry_after and retry_after.isascii() and retry_after.isdecimal() and len(retry_after) <= 10:
-        return f"{prefix} Сервер просит подождать {retry_after} с перед следующим запросом."
-    if retry_after:
-        try:
-            retry_at = parsedate_to_datetime(retry_after)
-        except (TypeError, ValueError, OverflowError):
-            pass
-        else:
-            return f"{prefix} Повторить не раньше {retry_at.isoformat()}."
+    wait = parse_retry_after(retry_after)
+    if isinstance(wait, int):
+        return f"{prefix} Сервер просит подождать {wait} с перед следующим запросом."
+    if wait is not None:
+        return f"{prefix} Повторить не раньше {wait.isoformat()}."
     return f"{prefix} Сервер не указал время повтора."
 
 
@@ -323,6 +362,8 @@ def main():
     parser.add_argument("--base-url", default=os.getenv("TON_LLM_BASE_URL"))
     parser.add_argument("--model", required=True)
     parser.add_argument("--prompt", choices=("baseline", "improved"), default="improved")
+    parser.add_argument("--request-delay", type=int, metavar="SECONDS",
+                        help="пауза между запросами полного прогона OpenRouter (по умолчанию 4)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--chat-only", action="store_true")
     mode.add_argument("--evaluate", type=Path, metavar="LOG")
@@ -343,7 +384,11 @@ def main():
     log = args.evaluate or args.smoke
     if log and log.exists():
         parser.error("Файл лога уже существует. Укажи новое имя.")
-    api = ChatAPI(url, args.model, key)
+    full_openrouter = args.provider == "openrouter" and args.evaluate is not None
+    if args.request_delay is not None and (not full_openrouter or not 1 <= args.request_delay <= 60):
+        parser.error("--request-delay: от 1 до 60 секунд, только для полного прогона OpenRouter.")
+    delay = (args.request_delay or 4) if full_openrouter else 0
+    api = ChatAPI(url, args.model, key, request_delay=delay)
     try:
         if args.smoke:
             smoke_openrouter(api, args.smoke)

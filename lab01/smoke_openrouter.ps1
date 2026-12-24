@@ -2,7 +2,9 @@
     [string]$Python = "python",
     [string]$Model = "liquid/lfm-3-1.7b:free",
     [switch]$PromptForKey,
-    [switch]$Full
+    [switch]$Full,
+    [ValidateRange(1, 60)]
+    [int]$DelaySeconds = 4
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,7 +34,8 @@ try {
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
     $log = Join-Path $PSScriptRoot "logs/openrouter-$stamp.log"
     $mode = if ($Full) { "--evaluate" } else { "--smoke" }
-    & $Python -B -X utf8 (Join-Path $PSScriptRoot "agent.py") --provider openrouter --model $Model $mode $log
+    $delay = if ($Full) { @("--request-delay", $DelaySeconds) } else { @() }
+    & $Python -B -X utf8 (Join-Path $PSScriptRoot "agent.py") --provider openrouter --model $Model $mode $log @delay
     if ($LASTEXITCODE -ne 0) {
         $code = $LASTEXITCODE
         Write-Host "Лог: $log"
