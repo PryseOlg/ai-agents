@@ -45,6 +45,10 @@ class Turn:
     result: dict | None = None
 
 
+class EmptyModelResponse(RuntimeError):
+    """Поток завершился без видимого ответа."""
+
+
 class ChatAPI:
     def __init__(self, base_url, model, api_key):
         self.url = base_url.rstrip("/") + "/chat/completions"
@@ -53,39 +57,67 @@ class ChatAPI:
         self.api_key = api_key
 
     def stream(self, messages):
+        if self.url != "https://openrouter.ai/api/v1/chat/completions":
+            yield from self._stream(messages, max_tokens=300)
+            return
+        try:
+            yield from self._stream(messages, max_tokens=768)
+        except EmptyModelResponse:
+            yield from self._stream(messages, max_tokens=2048, streaming=False)
+
+    def _stream(self, messages, max_tokens, streaming=True):
         payload = {
             "model": self.model,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": 300,
-            "stream": True,
+            "max_tokens": max_tokens,
+            "stream": streaming,
         }
+        headers = self.headers if streaming else {**self.headers, "Accept": "application/json"}
         request = Request(
-            self.url, json.dumps(payload, ensure_ascii=False).encode("utf-8"), self.headers
+            self.url, json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers
         )
         if self.api_key:
             request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
+        has_text = False
+        finish_reason = None
         try:
             with urlopen(request, timeout=90) as response:
-                for raw in response:
-                    line = raw.decode("utf-8").strip()
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        return
-                    chunk = json.loads(data)
+                chunks = sse_chunks(response) if streaming else (json.load(response),)
+                for chunk in chunks:
                     if chunk.get("error"):
                         raise RuntimeError("Сервер модели вернул ошибку во время генерации.")
                     choices = chunk.get("choices") or []
                     if choices:
-                        token = choices[0].get("delta", {}).get("content")
+                        choice = choices[0]
+                        reason = choice.get("finish_reason")
+                        if reason in ("length", "stop", "content_filter", "tool_calls", "error"):
+                            finish_reason = reason
+                        channel = "delta" if streaming else "message"
+                        token = (choice.get(channel) or {}).get("content")
                         if token:
+                            has_text |= bool(token.strip())
                             yield token
         except HTTPError as error:
             raise RuntimeError(f"Сервер модели вернул HTTP {error.code}.") from error
         except (URLError, TimeoutError) as error:
             raise RuntimeError(f"Сервер модели недоступен: {self.url}") from error
+        if not has_text:
+            details = f" Причина завершения: {finish_reason}." if finish_reason else ""
+            raise EmptyModelResponse(
+                f"Сервер модели завершил запрос без текста (лимит {max_tokens} токенов).{details}"
+            )
+
+
+def sse_chunks(response):
+    for raw in response:
+        line = raw.decode("utf-8").strip()
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            return
+        yield json.loads(data)
 
 
 def message(role, content):
@@ -191,11 +223,17 @@ SCENARIOS = (
 
 def evaluate(agent, path, variant):
     passed = 0
+    empty_responses = 0
     with path.open("x", encoding="utf-8") as log:
         print(f"Модель: {agent.api.model}\nПромпт: {variant}", file=log)
         for question, tool, status, count in SCENARIOS:
             agent.history.clear()
-            turn = agent.ask(question, lambda _: None)
+            try:
+                turn = agent.ask(question, lambda _: None)
+            except EmptyModelResponse as error:
+                empty_responses += 1
+                print(f"\nВопрос: {question}\nОшибка ответа: {error}", file=log, flush=True)
+                continue
             result = turn.result or {}
             ok = (turn.tool, result.get("status", ""), result.get("transaction_count")) == (
                 tool, status, count
@@ -208,8 +246,12 @@ def evaluate(agent, path, variant):
                 file=log,
                 flush=True,
             )
+        if empty_responses:
+            print(f"\nСценариев без текста: {empty_responses}", file=log)
         print(f"\nИтого: {passed}/{len(SCENARIOS)}", file=log)
     print(f"{passed}/{len(SCENARIOS)}. Лог: {path}")
+    if empty_responses:
+        raise RuntimeError(f"Некоторые сценарии завершились без текста: {empty_responses}.")
 
 
 def repl(agent):

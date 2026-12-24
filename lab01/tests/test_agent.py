@@ -8,7 +8,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler
 
-from agent import Agent, ChatAPI, SCENARIOS, Turn, evaluate, main, parse_call, repl
+from agent import Agent, ChatAPI, EmptyModelResponse, SCENARIOS, Turn, evaluate, main, parse_call, repl
 
 
 def sse(*tokens):
@@ -118,7 +118,50 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), content)
 
 
+    def test_evaluation_continues_and_marks_incomplete_run(self):
+        outcomes = [
+            EmptyModelResponse("Сервер модели завершил запрос без текста."),
+            *[Turn("Ответ.", name, {
+                **({"status": status} if status else {}),
+                **({"transaction_count": count} if count is not None else {}),
+            }) for _, name, status, count in SCENARIOS[1:]],
+        ]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "run.log"
+            with patch.object(self.agent, "ask", side_effect=outcomes), redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(RuntimeError, "завершились без текста: 1"):
+                    evaluate(self.agent, path, "improved")
+            content = path.read_text(encoding="utf-8")
+            self.assertIn(f"Итого: {len(SCENARIOS) - 1}/{len(SCENARIOS)}", content)
+            self.assertIn("Вопрос: Привет!\nОшибка ответа:", content)
+            self.assertIn("Сценариев без текста: 1", content)
+
+
 class OpenRouterTests(unittest.TestCase):
+    @patch("agent.urlopen")
+    def test_retries_reasoning_only_stream_with_more_tokens_and_buffered_json(self, http):
+        reasoning_only = {
+            "choices": [{"delta": {"reasoning": "private reasoning"}, "finish_reason": "length"}],
+        }
+        stream = io.BytesIO(("data: " + json.dumps(reasoning_only) + "\n\ndata: [DONE]\n").encode())
+        full_response = {"choices": [{"message": {"content": "Готово."}, "finish_reason": "stop"}]}
+        http.side_effect = [stream, io.BytesIO(json.dumps(full_response).encode())]
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token")
+        self.assertEqual(list(api.stream([])), ["Готово."])
+        first, second = (json.loads(call.args[0].data) for call in http.call_args_list)
+        self.assertTrue(first["stream"])
+        self.assertFalse(second["stream"])
+        self.assertGreater(second["max_tokens"], first["max_tokens"])
+
+    @patch("agent.urlopen")
+    def test_keeps_finish_reason_when_retry_is_also_empty(self, http):
+        full_response = {"choices": [{"message": {"content": None}, "finish_reason": "length"}]}
+        http.side_effect = [sse(), io.BytesIO(json.dumps(full_response).encode())]
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token")
+        with self.assertRaisesRegex(EmptyModelResponse, "Причина завершения: length"):
+            list(api.stream([]))
+        self.assertEqual(http.call_count, 2)
+
     @patch("agent.urlopen", side_effect=lambda *args, **kwargs: sse("Ответ"))
     def test_cli_sends_token_in_header_to_official_endpoint(self, http):
         # Синтетический токен — тест изолирован от окружения и сети.
