@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "profiles": {
+    "demo": {
+      "name": "Марина",
+      "stack": "Python и PostgreSQL",
+      "level": "начальный",
+      "goal": "анализировать транзакции TON",
+      "dataset": "ton_demo",
+      "timezone": "UTC",
+      "window_minutes": 15
+    }
+  }
+}

@@ -5,3 +5,6 @@ __pycache__/
 !.env.example
 *.gguf
 .runtime/
+/lab02/memory.local.json
+/lab02/memory.local.json.lock
+/lab02/.ipynb_checkpoints/
