@@ -639,7 +639,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "from lfx.custom import Component\nfrom lfx.io import MessageInput, Output\nfrom lfx.schema.message import Message\n\nfrom lab06.runtime import answer\n\n\nclass TonConversation(Component):\n    display_name = \"TON Dialogue + RAG + Profile\"\n    description = \"Диалог ЛР 5, поиск по справочнику, анкета и долгосрочный JSON-профиль.\"\n    icon = \"BookOpen\"\n    name = \"TonConversation\"\n    inputs = [MessageInput(name=\"message\", display_name=\"Message\", required=True)]\n    outputs = [Output(name=\"response\", display_name=\"Answer\", method=\"respond\")]\n\n    async def respond(self) -> Message:\n        from asyncio import to_thread\n\n        session = self.message.session_id or self.graph.session_id\n        text = await to_thread(answer, self.message.text, session)\n        return Message(text=text, session_id=session)\n",
+                "value": "import json\n\nfrom lfx.custom import Component\nfrom lfx.io import MessageInput, Output\nfrom lfx.schema.message import Message\n\nfrom lab06.runtime import answer\n\n\nclass TonConversation(Component):\n    display_name = \"TON Dialogue + RAG + Profile\"\n    description = \"Диалог ЛР 5, поиск по справочнику, анкета и долгосрочный JSON-профиль.\"\n    icon = \"BookOpen\"\n    name = \"TonConversation\"\n    inputs = [MessageInput(name=\"message\", display_name=\"Message\", required=True)]\n    outputs = [Output(name=\"response\", display_name=\"Answer\", method=\"respond\")]\n\n    async def respond(self) -> Message:\n        from asyncio import to_thread\n\n        session = self.message.session_id or self.graph.session_id\n        text, search = await to_thread(answer, self.message.text, session)\n        if search:\n            self.log(json.dumps(search, ensure_ascii=False), \"RAG\")\n        return Message(text=text, session_id=session)\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -720,7 +720,7 @@
             "metadata": {
               "component_class_name": "TonConversation",
               "module": "custom_components.ton_dialogue__rag__profile",
-              "code_hash": "8cd4b0688c2a",
+              "code_hash": "7dcdea871c9a",
               "dependencies": {
                 "total_dependencies": 2,
                 "dependencies": [

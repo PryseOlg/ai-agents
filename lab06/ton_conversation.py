@@ -1,3 +1,5 @@
+import json
+
 from lfx.custom import Component
 from lfx.io import MessageInput, Output
 from lfx.schema.message import Message
@@ -17,5 +19,7 @@ class TonConversation(Component):
         from asyncio import to_thread
 
         session = self.message.session_id or self.graph.session_id
-        text = await to_thread(answer, self.message.text, session)
+        text, search = await to_thread(answer, self.message.text, session)
+        if search:
+            self.log(json.dumps(search, ensure_ascii=False), "RAG")
         return Message(text=text, session_id=session)

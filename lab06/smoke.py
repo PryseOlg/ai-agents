@@ -1,6 +1,7 @@
 """Сценарий локального прогона через API Langflow."""
 
 import argparse
+import json
 from pathlib import Path
 
 import httpx
@@ -15,15 +16,57 @@ BATCH = (
 )
 
 
-def run(client, text, session_id, expected_output):
+def run(client, text, session_id, expected_output, *, diagnostics=None):
     payload = call(client, "POST", f"/api/v1/run/{ENDPOINT}", json={
-        "input_value": text, "input_type": "chat", "output_type": "chat", "session_id": session_id,
+        "input_value": text, "input_type": "chat",
+        "output_type": "debug" if diagnostics is not None else "chat",
+        "session_id": session_id,
     })
-    outputs = [(output["component_id"], output.get("results", {}).get("message", {}).get("text"))
-               for turn in payload["outputs"] for output in turn["outputs"]]
-    active = [(name, message) for name, message in outputs if message]
-    assert [name for name, _ in active] == [expected_output], outputs
-    return active[0][1]
+    nodes = {node["component_id"]: node for turn in payload["outputs"] for node in turn["outputs"]}
+    chat = {name: node.get("results", {}).get("message", {}).get("text")
+            for name, node in nodes.items() if name.startswith("ChatOutput-")}
+    assert [name for name, message in chat.items() if message] == [expected_output], chat
+    if diagnostics is not None:
+        diagnostics.update(nodes)
+        router = nodes["ConditionalRouter-route"]["outputs"]
+        chosen = "true_result" if expected_output == "ChatOutput-batch-chat" else "false_result"
+        assert [branch for branch, output in router.items() if output["message"]] == [chosen], router
+    return chat[expected_output]
+
+
+def show_search(diagnostics, topic, question):
+    logs = diagnostics["TonConversation-dialogue"]["logs"]["response"]
+    search = json.loads(next(log["message"] for log in logs if log["name"] == "RAG"))
+    expected_query = f"{topic}\nУточнение: {question}" if topic else question
+    assert search["topic"] == topic and search["query"] == expected_query, search
+    query = "\n".join("> " + line for line in search["query"].splitlines())
+    sources = "\n".join(
+        f"- [{source['title']}]({source['target']}) · {source['score']:.4f}"
+        for source in search["sources"]
+    )
+    return f"Маршрут If-Else: False. Запрос, переданный в поиск\n\n{query}\n\n{sources}"
+
+
+def show_batch(diagnostics):
+    mcp_rows = diagnostics["MCPTools-mcp"]["outputs"]["response"]["message"]
+    batch_rows = diagnostics["BatchRunComponent-batch"]["outputs"]["batch_results"]["message"]
+    assert len(mcp_rows) == len(batch_rows) == 3
+    assert [(row["status"], row["transaction_count"]) for row in mcp_rows] == [
+        ("covered", 2), ("covered", 1), ("outside_coverage", None),
+    ]
+    lines = [
+        "Маршрут If-Else: True. Строки из выходов MCP Tools и Batch Run.",
+        "",
+        "| Строка | Статус MCP | Число MCP | Комментарий Batch Run |",
+        "| ---: | --- | ---: | --- |",
+    ]
+    for original, processed in zip(mcp_rows, batch_rows, strict=True):
+        assert all(processed[key] == original[key] for key in original)
+        assert "review" not in original and processed["review"].strip()
+        count = "—" if original["transaction_count"] is None else str(int(original["transaction_count"]))
+        review = " ".join(processed["review"].splitlines()).replace("|", "\\|")
+        lines.append(f"| {original['number']} | {original['status']} | {count} | {review} |")
+    return "\n".join(lines)
 
 
 def record(blocks, title, question, answer):
@@ -39,23 +82,33 @@ def before_restart(client, session):
         "## До перезапуска\n\nОбычные реплики завершились узлом «Ответ диалога». "
         "Команда `/batch` завершилась узлом «Пакетный ответ».",
     ]
+    direct = "Как считать активные адреса в ton_demo?"
     for title, text, expected in (
         ("Начало анкеты", "/profile", "Как вас зовут?"),
         ("Имя и следующий вопрос", "Меня зовут Марина.", "Какой у вас уровень работы с данными?"),
         ("Уровень и следующий вопрос", "Мой уровень начальный.", "Какая у вас цель в исследовании TON?"),
         ("Цель", "Моя цель — изучить активные адреса TON.", ""),
-        ("Справочный вопрос", "Как считать активные адреса в ton_demo?", "#активные-адреса"),
+        ("Справочный вопрос", direct, "#активные-адреса"),
         ("Уточнение по той же теме", "А если он был отправителем в одной транзакции и получателем в другой за тот же интервал, считать его дважды?", "один раз"),
     ):
-        answer = run(client, text, session, "ChatOutput-chat")
+        diagnostics = {}
+        answer = run(client, text, session, "ChatOutput-chat", diagnostics=diagnostics)
         assert expected in answer, (text, answer)
         if title.startswith("Уточнение"):
             assert "#адрес-в-двух-ролях" in answer
         record(blocks, title, text, answer)
-    answer = run(client, BATCH, session, "ChatOutput-batch-chat")
+        if text == direct or title.startswith("Уточнение"):
+            blocks.append(show_search(diagnostics, "" if text == direct else direct, text))
+    diagnostics = {}
+    answer = run(client, BATCH, session, "ChatOutput-batch-chat", diagnostics=diagnostics)
     for expected in ("транзакций: 2.", "транзакций: 1.", "outside_coverage"):
         assert expected in answer, answer
     record(blocks, "Три периода через FastMCP и Batch Run", BATCH, answer)
+    blocks.append(show_batch(diagnostics))
+    partial_reply = "Меня зовут Ирина."
+    partial = run(client, partial_reply, session + "-partial", "ChatOutput-chat")
+    assert "Какой у вас уровень работы с данными?" in partial
+    record(blocks, "Незавершённая анкета в отдельном потоке", partial_reply, partial)
     return blocks
 
 
@@ -68,6 +121,10 @@ def after_restart(client, session):
     assert "Профиль пока пуст" in isolated and "Марина" not in isolated, isolated
     blocks = ["## После перезапуска\n\nLangflow запущен заново с прежним каталогом состояния."]
     record(blocks, "Тот же поток", "/profile", answer)
+    partial = run(client, "/profile", session + "-partial", "ChatOutput-chat")
+    assert "Ирина" in partial and "Какой у вас уровень работы с данными?" in partial
+    assert "Как вас зовут?" not in partial
+    record(blocks, "Продолжение незавершённой анкеты", "/profile", partial)
     record(blocks, "Новый поток", "/profile", isolated)
     return blocks
 

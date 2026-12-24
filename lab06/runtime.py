@@ -65,12 +65,22 @@ class TonQuestionnaire(TonGraphAgent):
         return {"answer": f"{response}\n\n{question}" if question else response}
 
 
-def answer(text: str, session: str) -> str:
+def answer(text: str, session: str) -> tuple[str, dict]:
     text = text.strip()
     if text == "/profile":
         facts = FileFactMemory(profile_path(), session).load().model_dump(exclude_none=True)
         profile = "\n".join(f"- {LABELS[field]}: {value}" for field, value in facts.items()) or "Профиль пока пуст."
         followup = next_question(facts)
-        return f"{profile}\n\n{followup}" if followup else profile
+        return (f"{profile}\n\n{followup}" if followup else profile), {}
     state = conversation_graph().invoke({"text": text}, {"configurable": {"thread_id": session}})
-    return state["answer"]
+    search = {}
+    if state["route"] == "retrieve":
+        search = {
+            "topic": state["search_topic"],
+            "query": state["query"],
+            "sources": [
+                {"title": source["title"], "target": source["target"], "score": round(source["score"], 4)}
+                for source in state["sources"]
+            ],
+        }
+    return state["answer"], search
