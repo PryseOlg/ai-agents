@@ -2,8 +2,10 @@
 
 import json
 import re
+from contextlib import contextmanager
 from typing import Literal
 
+import httpx
 from langchain_core.messages import AIMessage
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
@@ -77,6 +79,16 @@ def confirmed_facts(extracted: FactChanges, text: str) -> Profile:
         elif value.casefold() in evidence.casefold():
             facts[item.field] = value
     return Profile.model_validate(facts)
+
+
+@contextmanager
+def local_chat_model(base_url: str, model: str):
+    with httpx.Client(trust_env=False) as client:
+        yield ChatOpenAI(
+            model=model, base_url=base_url, api_key="local",
+            temperature=0, max_tokens=700, timeout=60, max_retries=0,
+            use_responses_api=False, http_client=client, http_socket_options=(),
+        )
 
 
 class TonMemoryAgent:

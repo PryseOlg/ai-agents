@@ -6,11 +6,9 @@ import os
 import sys
 from pathlib import Path
 
-import httpx
-from langchain_openai import ChatOpenAI
 from openai import OpenAIError
 
-from lab02.agent import TonMemoryAgent
+from lab02.agent import TonMemoryAgent, local_chat_model
 from lab02.memory import FileFactMemory
 
 DEFAULT_MEMORY = Path(__file__).resolve().with_name("memory.local.json")
@@ -30,12 +28,7 @@ def main() -> int:
 
     try:
         memory = FileFactMemory(args.memory, args.session_id)
-        with httpx.Client(trust_env=False) as http_client:
-            model = ChatOpenAI(
-                model=args.model, base_url=args.base_url, api_key="local",
-                temperature=0, max_tokens=700, timeout=60, max_retries=0,
-                use_responses_api=False, http_client=http_client, http_socket_options=(),
-            )
+        with local_chat_model(args.base_url, args.model) as model:
             agent = TonMemoryAgent(model, memory)
             if args.message is not None:
                 answer = agent.ask(args.message)
