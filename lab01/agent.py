@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -86,6 +87,9 @@ class ChatAPI:
                 chunks = sse_chunks(response) if streaming else (json.load(response),)
                 for chunk in chunks:
                     if chunk.get("error"):
+                        error = chunk["error"]
+                        if str(error.get("code")) == "429":
+                            raise RuntimeError(rate_limit_message(response.headers.get("Retry-After")))
                         raise RuntimeError("Сервер модели вернул ошибку во время генерации.")
                     choices = chunk.get("choices") or []
                     if choices:
@@ -99,6 +103,9 @@ class ChatAPI:
                             has_text |= bool(token.strip())
                             yield token
         except HTTPError as error:
+            if error.code == 429:
+                retry_after = error.headers.get("Retry-After") if error.headers else None
+                raise RuntimeError(rate_limit_message(retry_after)) from error
             raise RuntimeError(f"Сервер модели вернул HTTP {error.code}.") from error
         except (URLError, TimeoutError) as error:
             raise RuntimeError(f"Сервер модели недоступен: {self.url}") from error
@@ -107,6 +114,20 @@ class ChatAPI:
             raise EmptyModelResponse(
                 f"Сервер модели завершил запрос без текста (лимит {max_tokens} токенов).{details}"
             )
+
+
+def rate_limit_message(retry_after):
+    prefix = "HTTP 429: достигнут лимит OpenRouter или поставщика модели."
+    if retry_after and retry_after.isascii() and retry_after.isdecimal() and len(retry_after) <= 10:
+        return f"{prefix} Сервер просит подождать {retry_after} с перед следующим запросом."
+    if retry_after:
+        try:
+            retry_at = parsedate_to_datetime(retry_after)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        else:
+            return f"{prefix} Повторить не раньше {retry_at.isoformat()}."
+    return f"{prefix} Сервер не указал время повтора."
 
 
 def sse_chunks(response):
@@ -221,6 +242,22 @@ SCENARIOS = (
 )
 
 
+def smoke_openrouter(api, path):
+    question = "Привет!"
+    messages = [message("system", CHAT_SYSTEM), message("user", question)]
+    with path.open("x", encoding="utf-8") as log:
+        print(f"Модель: {api.model}\nВопрос: {question}", file=log)
+        try:
+            answer = stream_answer(
+                api._stream(messages, max_tokens=768, streaming=False), lambda _: None
+            )
+        except (RuntimeError, ValueError) as error:
+            print(f"Ошибка ответа: {error}", file=log)
+            raise
+        print(f"Ответ: {answer}\nПроверка API: OK", file=log)
+    print(f"OpenRouter ответил. Лог: {path}")
+
+
 def evaluate(agent, path, variant):
     passed = 0
     empty_responses = 0
@@ -234,6 +271,9 @@ def evaluate(agent, path, variant):
                 empty_responses += 1
                 print(f"\nВопрос: {question}\nОшибка ответа: {error}", file=log, flush=True)
                 continue
+            except (RuntimeError, ValueError) as error:
+                print(f"\nВопрос: {question}\nОшибка ответа: {error}", file=log, flush=True)
+                raise
             result = turn.result or {}
             ok = (turn.tool, result.get("status", ""), result.get("transaction_count")) == (
                 tool, status, count
@@ -286,6 +326,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--chat-only", action="store_true")
     mode.add_argument("--evaluate", type=Path, metavar="LOG")
+    mode.add_argument("--smoke", type=Path, metavar="LOG", help="один запрос к OpenRouter")
     args = parser.parse_args()
     if args.provider == "openrouter":
         key = os.getenv("OPENROUTER_API_KEY")
@@ -297,14 +338,21 @@ def main():
     else:
         key = ""
         url = args.base_url or "http://127.0.0.1:8080/v1"
-    if args.evaluate and args.evaluate.exists():
+    if args.smoke and args.provider != "openrouter":
+        parser.error("--smoke используется вместе с --provider openrouter.")
+    log = args.evaluate or args.smoke
+    if log and log.exists():
         parser.error("Файл лога уже существует. Укажи новое имя.")
-    agent = Agent(ChatAPI(url, args.model, key), args.prompt, args.chat_only)
+    api = ChatAPI(url, args.model, key)
     try:
-        if args.evaluate:
-            evaluate(agent, args.evaluate, args.prompt)
+        if args.smoke:
+            smoke_openrouter(api, args.smoke)
         else:
-            repl(agent)
+            agent = Agent(api, args.prompt, args.chat_only)
+            if args.evaluate:
+                evaluate(agent, args.evaluate, args.prompt)
+            else:
+                repl(agent)
     except (RuntimeError, OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1

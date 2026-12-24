@@ -1,7 +1,8 @@
 ﻿param(
     [string]$Python = "python",
     [string]$Model = "liquid/lfm-3-1.7b:free",
-    [switch]$PromptForKey
+    [switch]$PromptForKey,
+    [switch]$Full
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,9 +31,12 @@ try {
 
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
     $log = Join-Path $PSScriptRoot "logs/openrouter-$stamp.log"
-    & $Python -B -X utf8 (Join-Path $PSScriptRoot "agent.py") --provider openrouter --model $Model --evaluate $log
+    $mode = if ($Full) { "--evaluate" } else { "--smoke" }
+    & $Python -B -X utf8 (Join-Path $PSScriptRoot "agent.py") --provider openrouter --model $Model $mode $log
     if ($LASTEXITCODE -ne 0) {
-        throw "Прогон OpenRouter завершился с ошибкой (код $LASTEXITCODE)."
+        $code = $LASTEXITCODE
+        Write-Host "Лог: $log"
+        exit $code
     }
 } finally {
     if ($setForRun) {

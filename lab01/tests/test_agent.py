@@ -8,7 +8,10 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler
 
-from agent import Agent, ChatAPI, EmptyModelResponse, SCENARIOS, Turn, evaluate, main, parse_call, repl
+from agent import (
+    Agent, ChatAPI, EmptyModelResponse, SCENARIOS, Turn, evaluate, main, parse_call, repl,
+    smoke_openrouter,
+)
 
 
 def sse(*tokens):
@@ -138,6 +141,43 @@ class AgentTests(unittest.TestCase):
 
 
 class OpenRouterTests(unittest.TestCase):
+    @patch("agent.urlopen")
+    def test_smoke_sends_exactly_one_request(self, http):
+        payload = {"choices": [{"message": {"content": "Привет!"}, "finish_reason": "stop"}]}
+        http.return_value = io.BytesIO(json.dumps(payload).encode())
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token")
+        with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            path = Path(directory) / "smoke.log"
+            smoke_openrouter(api, path)
+            self.assertIn("Проверка API: OK", path.read_text(encoding="utf-8"))
+        http.assert_called_once()
+        self.assertFalse(json.loads(http.call_args.args[0].data)["stream"])
+
+    @patch("agent.urlopen")
+    def test_smoke_records_rate_limit_without_retrying(self, http):
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        http.side_effect = HTTPError(url, 429, "private payload", {"Retry-After": "62"}, None)
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token")
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "smoke.log"
+            with self.assertRaisesRegex(RuntimeError, "подождать 62 с"):
+                smoke_openrouter(api, path)
+            observed = path.read_text(encoding="utf-8")
+            self.assertIn("Ошибка ответа: HTTP 429", observed)
+            self.assertNotIn("private payload", observed)
+        http.assert_called_once()
+
+    @patch("agent.urlopen")
+    def test_stream_rate_limit_does_not_trigger_the_empty_response_retry(self, http):
+        payload = {"error": {"code": 429, "message": "private payload"}}
+        stream = io.BytesIO(("data: " + json.dumps(payload) + "\n\n").encode())
+        stream.headers = {"Retry-After": "Thu, 24 Dec 2026 12:12:00 GMT"}
+        http.return_value = stream
+        api = ChatAPI("https://openrouter.ai/api/v1", "test/free", "unit-test-token")
+        with self.assertRaisesRegex(RuntimeError, "2026-12-24T12:12:00"):
+            list(api.stream([]))
+        http.assert_called_once()
+
     @patch("agent.urlopen")
     def test_retries_reasoning_only_stream_with_more_tokens_and_buffered_json(self, http):
         reasoning_only = {
