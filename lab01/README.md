@@ -2,11 +2,12 @@
 
 Ассистент работает с фиксированной синтетической выборкой `ton_demo`. Он показывает сводку или проверяет наличие покрытия и считает записи во временном интервале. Интервалы заданы в UTC, начало включается, конец исключается. За пределами покрытия инструмент возвращает явный статус. Внутри покрытия может быть ноль записей.
 
+
 ## Запуск
 
 Нужен Python 3.11+ и OpenAI-совместимый сервер. Python-зависимостей нет. Команды выполняются из корня репозитория.
 
-Запустите llama.cpp с каждой моделью по очереди. В примере Qwen слушает порт 8080, Llama — 8081. Локальные файлы находятся в игнорируемой папке .runtime. Для свежего клона подготовьте сборку llama.cpp b13368 и файлы GGUF с именами из команд ниже.
+Запустите серверы llama.cpp в отдельных терминалах или выполняйте прогоны по одной модели. В примере Qwen слушает порт 8080, Llama — 8081. Локальные файлы находятся в игнорируемой папке .runtime. Для свежего клона подготовьте сборку llama.cpp b13368 и файлы GGUF с именами из команд ниже.
 
 ```powershell
 .\.runtime\llama.cpp\llama-server.exe -m ".\.runtime\models\qwen2.5-3b-instruct-q4_k_m.gguf" --alias qwen2.5-3b --port 8080 --host 127.0.0.1 -ngl 99
@@ -34,7 +35,8 @@ python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-
 
 ```powershell
 codex login status
-python -B -X utf8 lab01/agent.py --provider codex --model gpt-6.2-sol --prompt improved --evaluate lab01/logs/codex-gpt-6.2-sol-improved.log
+$runId = Get-Date -Format yyyyMMdd-HHmmss
+python -B -X utf8 lab01/agent.py --provider codex --model gpt-6.2-sol --prompt improved --evaluate "lab01/logs/codex-gpt-6.2-sol-improved-$runId.log"
 ```
 
 При повторном запуске укажите новое имя лога. Адаптер выдаёт готовый ответ целиком после завершения CLI. Потоковый режим для локального llama.cpp остаётся доступен. Результаты Codex относятся к модели внутри оболочки Codex. В воспроизведении сохраняйте тот же провайдер и модель.
@@ -77,10 +79,11 @@ python -X utf8 lab01/agent.py --provider openrouter --model 'provider/model-id'
 
 ```powershell
 New-Item -ItemType Directory -Force lab01/logs
-python -X utf8 lab01/agent.py --model qwen2.5-3b --prompt baseline --evaluate lab01/logs/qwen-baseline.log
-python -X utf8 lab01/agent.py --model qwen2.5-3b --prompt improved --evaluate lab01/logs/qwen-improved.log
-python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-3.2-3b --prompt baseline --evaluate lab01/logs/llama-baseline.log
-python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-3.2-3b --prompt improved --evaluate lab01/logs/llama-improved.log
+$runId = Get-Date -Format yyyyMMdd-HHmmss
+python -X utf8 lab01/agent.py --model qwen2.5-3b --prompt baseline --evaluate "lab01/logs/qwen-baseline-$runId.log"
+python -X utf8 lab01/agent.py --model qwen2.5-3b --prompt improved --evaluate "lab01/logs/qwen-improved-$runId.log"
+python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-3.2-3b --prompt baseline --evaluate "lab01/logs/llama-baseline-$runId.log"
+python -X utf8 lab01/agent.py --base-url http://127.0.0.1:8081/v1 --model llama-3.2-3b --prompt improved --evaluate "lab01/logs/llama-improved-$runId.log"
 ```
 
 Каждый прогон начинает все семь сценариев с пустой историей. Автоматическая оценка сверяет вызванную функцию, статус и число записей. Текст ответа остаётся в логе для ручной оценки. Чтобы повторить прогон, задайте новое имя файла.
